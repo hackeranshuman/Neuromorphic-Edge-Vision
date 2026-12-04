@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project 47 — Event-Driven SNN Vision</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #2a313c;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --cyan: #39c5cf;
+      --amber: #d29922;
+      --red: #f85149;
+      --blue: #58a6ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .title-group h1 { font-size: 1.15rem; font-weight: 700; }
+    .subtitle { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--blue); }
+    button.active { background: #1f4e79; border-color: var(--blue); }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.05fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1020px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .feed {
+      width: 100%;
+      aspect-ratio: 5 / 4;
+      background: #000;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .pred-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f1722;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .pred-label { font-size: 1.15rem; font-weight: 700; color: var(--green); }
+    .pred-conf { font-size: 1.05rem; font-weight: 700; color: var(--cyan); }
+    .meta-row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .prob-row {
+      display: grid;
+      grid-template-columns: 155px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 0.82rem;
+    }
+    .bar-bg {
+      height: 11px;
+      background: #0d1117;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2ea043, #39c5cf);
+      transition: width 0.12s ease;
+    }
+    .prob-val { text-align: right; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .power-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .power-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: #0f141c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); }
+    .kpi-value { font-size: 1.25rem; font-weight: 700; margin: 4px 0 6px; }
+    .spark { width: 100%; height: 42px; display: block; }
+    .note { margin-top: 8px; font-size: 0.76rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="title-group">
+      <h1>Project 47 — Event-Driven SNN Edge Vision</h1>
+      <div class="subtitle" id="subtitle">Loading model status...</div>
+    </div>
+    <div class="controls">
+      <button id="btn-webcam" onclick="sendControl({action:'set_mode', mode:'webcam'})">Live Webcam</button>
+      <button id="btn-dvs" onclick="sendControl({action:'set_mode', mode:'dvs'})">DVS128 Demo</button>
+      <div class="slider-wrap">
+        <span>Threshold: <strong id="thr-val">12</strong></span>
+        <input id="thr-slider" type="range" min="2" max="50" value="12"
+               oninput="document.getElementById('thr-val').textContent=this.value"
+               onchange="sendControl({action:'set_threshold', threshold:Number(this.value)})" />
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <div class="card">
+      <div class="card-title">
+        <span>Camera / Sensor Input</span>
+        <span id="fps-badge">0.0 FPS</span>
+      </div>
+      <img class="feed" src="/video_feed" alt="Camera feed" />
+      <div class="pred-banner">
+        <div>
+          <div style="font-size:0.75rem;color:var(--muted)">Predicted Gesture</div>
+          <div class="pred-label" id="pred-gesture">Buffering...</div>
+          <div style="font-size:0.76rem;color:var(--cyan)" id="true-gesture"></div>
+        </div>
+        <div class="pred-conf" id="pred-conf">0.0%</div>
+      </div>
+      <div class="meta-row">
+        <span>ON: <strong id="on-cnt">0</strong></span>
+        <span>OFF: <strong id="off-cnt">0</strong></span>
+        <span>Window: <strong id="win-fill">0/40</strong></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Generated ON-OFF Events</span>
+        <span><span style="color:var(--green)">Green=ON</span> · <span style="color:var(--red)">Red=OFF</span></span>
+      </div>
+      <img class="feed" src="/events_feed" alt="ON-OFF events feed" />
+      <div class="meta-row" id="status-note" style="margin-top:12px;">Initializing...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>SNN Gesture Probabilities (11 Classes)</span>
+        <span>VotingLayer</span>
+      </div>
+      <div id="prob-list">
+        {% for name in gesture_names %}
+        <div class="prob-row">
+          <span>{{ name }}</span>
+          <div class="bar-bg"><div class="bar-fill" id="bar-{{ loop.index0 }}"></div></div>
+          <span class="prob-val" id="val-{{ loop.index0 }}">0.0%</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Power &amp; Neuromorphic Efficiency Monitor</span>
+      <span id="frame-counts">Frames: 0 | Active: 0 | Skipped: 0 | Inferences: 0</span>
+    </div>
+    <div class="power-grid">
+      <div class="kpi">
+        <div class="kpi-label">Est. Synaptic Compute Saving</div>
+        <div class="kpi-value" style="color:var(--green)" id="kpi-saving">0.0%</div>
+        <svg class="spark" id="spark-saving" viewBox="0 0 200 42"></svg>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Input Event Sparsity (Zero Pixels)</div>
+        <div class="kpi-value" style="color:var(--cyan)" id="kpi-sparsity">0.0%</div>
+        <svg class="spark" id="spark-sparsity" viewBox="0 0 200 42"></svg>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">SNN Reaction Latency</div>
+        <div class="kpi-value" style="color:var(--amber)" id="kpi-latency">0.0 ms</div>
+        <svg class="spark" id="spark-latency" viewBox="0 0 200 42"></svg>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Inference Reduction / CPU</div>
+        <div class="kpi-value" style="color:var(--blue)" id="kpi-infred">0.0%</div>
+        <div style="font-size:0.78rem;color:var(--muted)" id="kpi-cpu">CPU: 0.0%</div>
+      </div>
+    </div>
+    <div class="note" id="report-msg">
+      Note: Compute saving estimates sparse SNN ops vs dense frame CNN (not hardware watt-meter readings).
+    </div>
+  </div>
+
+  <script>
+    function drawSparkline(svgId, values, color, maxFixed) {
+      const svg = document.getElementById(svgId);
+      if (!values || values.length < 2) { svg.innerHTML = ""; return; }
+      const w = 200, h = 42, pad = 3;
+      const vmax = maxFixed !== null ? maxFixed : Math.max(...values, 1);
+      const pts = values.map((v, i) => {
+        const x = (i / (values.length - 1)) * (w - 2 * pad) + pad;
+        const norm = Math.max(0, Math.min(1, v / vmax));
+        const y = h - pad - norm * (h - 2 * pad);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `<polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}" />`;
+    }
+
+    async function sendControl(payload) {
+      await fetch("/api/control", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload),
+      });
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const s = await res.json();
+
+        document.getElementById("subtitle").textContent =
+          `Model: ${s.model_name} (Base Val Acc: ${s.val_acc}%) | Mode: ${s.mode.toUpperCase()}`;
+        document.getElementById("btn-webcam").classList.toggle("active", s.mode === "webcam");
+        document.getElementById("btn-dvs").classList.toggle("active", s.mode === "dvs");
+        document.getElementById("thr-val").textContent = s.threshold;
+        document.getElementById("thr-slider").value = s.threshold;
+
+        document.getElementById("fps-badge").textContent = `${s.fps} FPS`;
+        document.getElementById("pred-gesture").textContent = s.predicted_gesture;
+        document.getElementById("true-gesture").textContent = s.true_gesture ? `True label: ${s.true_gesture}` : "";
+        document.getElementById("pred-conf").textContent = `${s.confidence.toFixed(1)}%`;
+        document.getElementById("on-cnt").textContent = s.on_count;
+        document.getElementById("off-cnt").textContent = s.off_count;
+        document.getElementById("win-fill").textContent = `${s.window_fill}/${s.window_max}`;
+        document.getElementById("status-note").textContent = s.status_note;
+
+        s.probabilities.forEach((p, idx) => {
+          document.getElementById(`bar-${idx}`).style.width = `${Math.min(100, p)}%`;
+          document.getElementById(`val-${idx}`).textContent = `${p.toFixed(1)}%`;
+        });
+
+        const pw = s.power;
+        document.getElementById("frame-counts").textContent =
+          `Frames: ${pw.total_frames} | Active: ${pw.active_frames} | Skipped: ${pw.skipped_frames} | Inferences: ${pw.inference_count}`;
+        document.getElementById("kpi-saving").textContent = `${pw.saving_pct.toFixed(1)}%`;
+        document.getElementById("kpi-sparsity").textContent = `${pw.sparsity_pct.toFixed(1)}%`;
+        document.getElementById("kpi-latency").textContent = `${pw.last_latency_ms.toFixed(1)} ms (avg ${pw.avg_latency_ms.toFixed(1)})`;
+        document.getElementById("kpi-infred").textContent = `${pw.inf_reduction_pct.toFixed(1)}%`;
+        document.getElementById("kpi-cpu").textContent = `CPU: ${pw.cpu_pct.toFixed(1)}%`;
+
+        drawSparkline("spark-saving", pw.saving_history, "#3fb950", 100);
+        drawSparkline("spark-sparsity", pw.sparsity_history, "#39c5cf", 100);
+        drawSparkline("spark-latency", pw.latency_history, "#d29922", null);
+      } catch (err) {
+        // Ignore transient fetch hiccup during reset
+      }
+    }
+
+    setInterval(refreshStatus, 200);
+    refreshStatus();
+  </script>
+</body>
+</html>

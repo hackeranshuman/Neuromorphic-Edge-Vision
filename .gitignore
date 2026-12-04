@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Dataset (large files - download separately)
+DVS128Gesture/
+!DVS128Gesture/download/.gitkeep
+!DVS128Gesture/.gitkeep
+
+# Checkpoints (large files - consider Git LFS)
+runs/dvsgesture/*.pth
+*.pth
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+*.out
+
+# Temporary files
+*.tmp
+*.temp
+
+# Webcam calibration recordings
+webcam_calibration/
+
+# Jupyter notebooks
+.ipynb_checkpoints/
